@@ -67,7 +67,6 @@
 
 - name: Run database migration
   command: /usr/bin/node /opt/mywebapp/migrate.js --db-host={{ groups['db'][0] }} --db-user=app --db-pass=12345678 --db-name=notes_db
-  become_user: app
 
 - name: Start application service
   systemd:
