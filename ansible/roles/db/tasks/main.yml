@@ -1,0 +1,36 @@
+---
+- name: Install MariaDB server and Python MySQL client
+  apt:
+    name:
+      - mariadb-server
+      - python3-pymysql
+    state: present
+    update_cache: yes
+
+- name: Configure MariaDB to listen on all interfaces
+  lineinfile:
+    path: /etc/mysql/mariadb.conf.d/50-server.cnf
+    regexp: "^bind-address"
+    line: "bind-address = 0.0.0.0"
+  notify: Restart MariaDB
+
+- name: Ensure MariaDB is started and enabled
+  service:
+    name: mariadb
+    state: started
+    enabled: yes
+
+- name: Create database
+  mysql_db:
+    name: notes_db
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+
+- name: Create database user restricted to worker IP
+  mysql_user:
+    name: app
+    password: "12345678"
+    host: "{{ groups['worker'][0] }}"
+    priv: "notes_db.*:ALL"
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
