@@ -1,0 +1,77 @@
+---
+- name: Add NodeSource repo for Node.js 20
+  shell: curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+  args:
+    creates: /etc/apt/sources.list.d/nodesource.list
+
+- name: Install Node.js
+  apt:
+    name: nodejs
+    state: present
+
+- name: Create system user 'app'
+  user:
+    name: app
+    system: yes
+    shell: /bin/false
+
+- name: Create 'operator' user
+  user:
+    name: operator
+    password: "{{ '12345678' | password_hash('sha512') }}"
+    shell: /bin/bash
+
+- name: Setup sudoers for operator
+  copy:
+    dest: /etc/sudoers.d/operator
+    content: |
+      operator ALL=(root) NOPASSWD: /usr/bin/systemctl start mywebapp.service, /usr/bin/systemctl stop mywebapp.service, /usr/bin/systemctl restart mywebapp.service, /usr/bin/systemctl status mywebapp.service, /usr/bin/systemctl reload nginx
+    mode: "0440"
+
+- name: Create application directory
+  file:
+    path: /opt/mywebapp
+    state: directory
+    owner: app
+    group: app
+
+- name: Copy application files
+  copy:
+    src: "{{ item }}"
+    dest: /opt/mywebapp/
+    owner: app
+    group: app
+  loop:
+    - server.js
+    - migrate.js
+    - package.json
+    - package-lock.json
+
+- name: Install npm dependencies
+  command: npm ci --production
+  args:
+    chdir: /opt/mywebapp
+  become_user: root
+
+- name: Fix permissions after npm install
+  file:
+    path: /opt/mywebapp
+    owner: app
+    group: app
+    recurse: yes
+
+- name: Configure Systemd service template
+  template:
+    src: mywebapp.service.j2
+    dest: /etc/systemd/system/mywebapp.service
+
+- name: Run database migration
+  command: /usr/bin/node /opt/mywebapp/migrate.js --db-host={{ groups['db'][0] }} --db-user=app --db-pass=12345678 --db-name=notes_db
+  become_user: app
+
+- name: Start application service
+  systemd:
+    name: mywebapp
+    state: restarted
+    enabled: yes
+    daemon_reload: yes
