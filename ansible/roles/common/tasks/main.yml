@@ -1,8 +1,12 @@
 ---
+- name: Force reliable DNS (KVM workaround)
+  shell: sed -i 's/#FallbackDNS=.*/FallbackDNS=8.8.8.8/' /etc/systemd/resolved.conf && systemctl restart systemd-resolved
+
 - name: Ensure passlib is installed
   apt:
     name: python3-passlib
     state: present
+    update_cache: yes
 
 - name: Create teacher user with sudo privileges
   user:
