@@ -1,0 +1,19 @@
+---
+- name: Базові налаштування для всіх машин
+  hosts: all
+  become: yes
+  roles:
+    - common
+
+- name: Налаштування бази даних
+  hosts: db
+  become: yes
+  roles:
+    - db
+
+- name: Налаштування веб-застосунку та Nginx
+  hosts: worker
+  become: yes
+  roles:
+    - web
+    - nginx
